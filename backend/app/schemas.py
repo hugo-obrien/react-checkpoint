@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date as dt_date, datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -104,7 +104,7 @@ class RecordOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    date: date
+    date: dt_date
     category_id: int
     balance: Decimal
     deposit: Decimal
@@ -135,7 +135,7 @@ class RecordOut(BaseModel):
 
 
 class RecordCreate(BaseModel):
-    date: date
+    date: dt_date
     category_id: int
     balance: Decimal = Field(ge=0)
     deposit: Decimal = Field(default=Decimal("0"), ge=0)
@@ -143,7 +143,7 @@ class RecordCreate(BaseModel):
 
 
 class RecordUpdate(BaseModel):
-    date: Optional[date] = None
+    date: Optional[dt_date] = None
     category_id: Optional[int] = None
     balance: Optional[Decimal] = Field(default=None, ge=0)
     deposit: Optional[Decimal] = Field(default=None, ge=0)
@@ -155,14 +155,14 @@ class RecordUpdate(BaseModel):
 
 class Period(BaseModel):
     preset: Optional[str] = None
-    from_: Optional[date] = Field(default=None, alias="from")
-    to: Optional[date] = None
+    from_: Optional[dt_date] = Field(default=None, alias="from")
+    to: Optional[dt_date] = None
 
     model_config = ConfigDict(populate_by_name=True)
 
 
 class ChartPoint(BaseModel):
-    date: date
+    date: dt_date
     value: float
 
 

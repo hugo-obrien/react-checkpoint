@@ -49,7 +49,7 @@ export function AnalyticsPage() {
               <TotalChart title="Общий баланс по накоплениям" description="Сумма по всем категориям" points={total} />
               <SeriesChart
                 title="Прибыль (абсолютная)"
-                description="прибыль = баланс(d) − баланс(d−1) − (пополнение − списание)"
+                description="прибыль = баланс(d) − баланс(d−1) − (пополнение − вывод средств)"
                 series={profitAbs}
               />
               <SeriesChart

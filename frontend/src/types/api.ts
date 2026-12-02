@@ -31,7 +31,7 @@ export interface Record {
   category_id: number;
   balance: number; // абсолютный баланс на дату
   deposit: number; // ручное пополнение за дату
-  withdrawal: number; // списание за дату
+  withdrawal: number; // вывод средств за дату
   is_deleted: boolean;
   owner_id: string;
 }

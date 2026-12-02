@@ -1,3 +1,4 @@
+import bisect
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
@@ -55,6 +56,57 @@ def _resolve_period(preset: Optional[str], from_: Optional[date], to: Optional[d
         return from_ or date.min, to or today
     # Default: last 30 days.
     return today - timedelta(days=29), today
+
+
+def _interpolate_days(
+    start: date, end: date, known: dict[date, Decimal], fill: Decimal = Decimal("0")
+) -> list[tuple[date, Decimal]]:
+    """Вернуть значения `value(d)` для каждого дня в [start, end]
+    в пределах фактического промежутка данных.
+
+    Для дней без фактической записи линейно интерполируем между двумя
+    ближайшими известными точками (это заполняет «дыры» и делает линию
+    плавной). Дни до первой и после последней известной точки не выводятся,
+    чтобы не раздувать диапазон (важно для пресетов вроде `all_time`).
+    Если известна одна точка, она используется для всех дней в промежутке.
+    """
+    known_dates = sorted(known)
+    if not known_dates:
+        return []
+
+    values = [known[d] for d in known_dates]
+    # Ограничиваем диапазон фактическими границами данных, пересечёнными с периодом.
+    lo = max(start, known_dates[0])
+    hi = min(end, known_dates[-1])
+    if lo > hi:
+        return []
+
+    if len(known_dates) == 1:
+        return [(d, values[0]) for d in _date_range(lo, hi)]
+
+    out: list[tuple[date, Decimal]] = []
+    for d in _date_range(lo, hi):
+        idx = bisect.bisect_left(known_dates, d)
+        if idx < len(known_dates) and known_dates[idx] == d:
+            out.append((d, known[d]))
+        elif idx == 0:
+            out.append((d, values[0]))
+        elif idx == len(known_dates):
+            out.append((d, values[-1]))
+        else:
+            d0 = known_dates[idx - 1]
+            d1 = known_dates[idx]
+            weight = (d - d0).days / (d1 - d0).days
+            interp = values[idx - 1] + (values[idx] - values[idx - 1]) * Decimal(str(weight))
+            out.append((d, interp))
+    return out
+
+
+def _date_range(start: date, end: date):
+    cur = start
+    while cur <= end:
+        yield cur
+        cur += timedelta(days=1)
 
 
 @router.get("", response_model=AnalyticsResponse)
@@ -117,6 +169,8 @@ def analytics(
         abs_pts: dict[date, Decimal] = {}
         rel_pts: dict[date, Decimal] = {}
         cum_pts: dict[date, Decimal] = {}
+        # Сырые значения баланса категории в периоде (для интерполяции общего графика).
+        bal_pts: dict[date, Decimal] = {}
 
         prev_balance = Decimal("0")
         prev_deposit = Decimal("0")
@@ -142,9 +196,7 @@ def analytics(
                 rel_pts[d] = profit / balance if balance != 0 else Decimal("0")
                 cumulative += profit
                 cum_pts[d] = cumulative
-
-            total_by_date[d] = total_by_date.get(d, Decimal("0")) + balance
-            profit_by_date[d] = profit_by_date.get(d, Decimal("0")) + profit
+                bal_pts[d] = balance
 
             prev_balance = balance
             prev_deposit = deposit
@@ -153,12 +205,27 @@ def analytics(
         if not abs_pts:
             continue
 
+        # Интерполируем пропущенные дни для каждой метрики категории,
+        # чтобы линии были непрерывными (без «дыр») и плавными.
+        abs_points = _interpolate_days(resolved_from, resolved_to, abs_pts)
+        rel_points = _interpolate_days(resolved_from, resolved_to, rel_pts)
+        cum_points = _interpolate_days(resolved_from, resolved_to, cum_pts)
+        bal_points = _interpolate_days(resolved_from, resolved_to, bal_pts)
+
+        # В общий баланс и общую прибыль идут ИНТЕРПОЛИРОВАННЫЕ значения
+        # по категории, а не только сырые даты с записями. Иначе категория
+        # «исчезает» из общего графика в дни, когда у неё нет записи.
+        for d, bal in bal_points:
+            total_by_date[d] = total_by_date.get(d, Decimal("0")) + bal
+        for d, prof in abs_points:
+            profit_by_date[d] = profit_by_date.get(d, Decimal("0")) + prof
+
         abs_series.append(
             CategorySeries(
                 category_id=cat.id,
                 name=cat.name,
                 color=cat.color,
-                points=[ChartPoint(date=d, value=float(abs_pts[d])) for d in sorted(abs_pts)],
+                points=[ChartPoint(date=d, value=float(v)) for d, v in abs_points],
             )
         )
         rel_series.append(
@@ -166,7 +233,7 @@ def analytics(
                 category_id=cat.id,
                 name=cat.name,
                 color=cat.color,
-                points=[ChartPoint(date=d, value=float(rel_pts[d])) for d in sorted(rel_pts)],
+                points=[ChartPoint(date=d, value=float(v)) for d, v in rel_points],
             )
         )
         cum_series.append(
@@ -174,7 +241,7 @@ def analytics(
                 category_id=cat.id,
                 name=cat.name,
                 color=cat.color,
-                points=[ChartPoint(date=d, value=float(cum_pts[d])) for d in sorted(cum_pts)],
+                points=[ChartPoint(date=d, value=float(v)) for d, v in cum_points],
             )
         )
 
@@ -193,12 +260,17 @@ def analytics(
             cumulative += profit
             all_cum[d] = cumulative
 
+        # Интерполяция пропущенных дней для линий «Все категории»
+        all_abs_points = _interpolate_days(resolved_from, resolved_to, all_abs)
+        all_rel_points = _interpolate_days(resolved_from, resolved_to, all_rel)
+        all_cum_points = _interpolate_days(resolved_from, resolved_to, all_cum)
+
         abs_series.append(
             CategorySeries(
                 category_id=ALL_CATEGORIES_ID,
                 name=ALL_CATEGORIES_NAME,
                 color=ALL_CATEGORIES_COLOR,
-                points=[ChartPoint(date=d, value=float(all_abs[d])) for d in all_dates],
+                points=[ChartPoint(date=d, value=float(v)) for d, v in all_abs_points],
             )
         )
         rel_series.append(
@@ -206,7 +278,7 @@ def analytics(
                 category_id=ALL_CATEGORIES_ID,
                 name=ALL_CATEGORIES_NAME,
                 color=ALL_CATEGORIES_COLOR,
-                points=[ChartPoint(date=d, value=float(all_rel[d])) for d in all_dates],
+                points=[ChartPoint(date=d, value=float(v)) for d, v in all_rel_points],
             )
         )
         cum_series.append(
@@ -214,15 +286,14 @@ def analytics(
                 category_id=ALL_CATEGORIES_ID,
                 name=ALL_CATEGORIES_NAME,
                 color=ALL_CATEGORIES_COLOR,
-                points=[ChartPoint(date=d, value=float(all_cum[d])) for d in all_dates],
+                points=[ChartPoint(date=d, value=float(v)) for d, v in all_cum_points],
             )
         )
 
     # Total balance line (flat ChartPoint[]).
     total_points = [
-        ChartPoint(date=d, value=float(total_by_date[d]))
-        for d in sorted(total_by_date)
-        if _in_range(d, resolved_from, resolved_to)
+        ChartPoint(date=d, value=float(v))
+        for d, v in _interpolate_days(resolved_from, resolved_to, total_by_date)
     ]
 
     return AnalyticsResponse(

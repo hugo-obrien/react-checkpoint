@@ -136,7 +136,7 @@ export function RecordsPage() {
             step="any"
             value={form.withdrawal}
             onChange={(e) => setForm({ ...form, withdrawal: e.target.value })}
-            placeholder="Списание"
+            placeholder="Вывод средств"
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
           <button
@@ -184,7 +184,7 @@ export function RecordsPage() {
                       <th className="py-2 pr-4">Категория</th>
                       <th className="py-2 pr-4 text-right">Баланс</th>
                       <th className="py-2 pr-4 text-right">Пополнение</th>
-                      <th className="py-2 pr-4 text-right">Списание</th>
+                      <th className="py-2 pr-4 text-right">Вывод средств</th>
                       <th className="py-2" />
                     </tr>
                   </thead>

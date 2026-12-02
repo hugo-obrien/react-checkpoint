@@ -174,7 +174,7 @@ export function RecordEditPage() {
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="withdrawal">
-            Списание
+            Вывод средств
           </label>
           <input
             id="withdrawal"
