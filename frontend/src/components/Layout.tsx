@@ -30,6 +30,9 @@ export function Layout() {
                 <NavLink to="/records" className={navLinkClass} end>
                   Записи
                 </NavLink>
+                <NavLink to="/categories" className={navLinkClass}>
+                  Категории
+                </NavLink>
                 <NavLink to="/analytics" className={navLinkClass}>
                   Аналитика
                 </NavLink>

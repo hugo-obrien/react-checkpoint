@@ -109,9 +109,10 @@ def analytics(
         cat_records = per_category.get(cat.id)
         if not cat_records:
             continue
-        dates = sorted(d for d in cat_records if _in_range(d, resolved_from, resolved_to))
-        if not dates:
-            continue
+        # Все даты категории по порядку (не только в периоде): чтобы прибыль для
+        # первой записи диапазона считалась по реальному предыдущему балансу,
+        # а не от нуля, если до границы периода были более ранние записи.
+        all_cat_dates = sorted(cat_records)
 
         abs_pts: dict[date, Decimal] = {}
         rel_pts: dict[date, Decimal] = {}
@@ -121,18 +122,26 @@ def analytics(
         prev_deposit = Decimal("0")
         prev_withdrawal = Decimal("0")
         cumulative = Decimal("0")
+        is_first = True
 
-        for d in dates:
+        for d in all_cat_dates:
             rec = cat_records[d]
             balance = Decimal(rec.balance)
             deposit = Decimal(rec.deposit)
             withdrawal = Decimal(rec.withdrawal)
 
-            profit = balance - prev_balance - (prev_deposit - prev_withdrawal)
-            abs_pts[d] = profit
-            rel_pts[d] = profit / balance if balance != 0 else Decimal("0")
-            cumulative += profit
-            cum_pts[d] = cumulative
+            if is_first:
+                # Первая запись категории — это начальный баланс, прибыли не даёт.
+                profit = Decimal("0")
+                is_first = False
+            else:
+                profit = balance - prev_balance - (prev_deposit - prev_withdrawal)
+
+            if _in_range(d, resolved_from, resolved_to):
+                abs_pts[d] = profit
+                rel_pts[d] = profit / balance if balance != 0 else Decimal("0")
+                cumulative += profit
+                cum_pts[d] = cumulative
 
             total_by_date[d] = total_by_date.get(d, Decimal("0")) + balance
             profit_by_date[d] = profit_by_date.get(d, Decimal("0")) + profit
@@ -140,6 +149,9 @@ def analytics(
             prev_balance = balance
             prev_deposit = deposit
             prev_withdrawal = withdrawal
+
+        if not abs_pts:
+            continue
 
         abs_series.append(
             CategorySeries(

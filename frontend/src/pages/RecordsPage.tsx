@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useRecordsStore } from '../store/recordsStore';
 import { useCategoriesStore } from '../store/categoriesStore';
@@ -12,6 +12,7 @@ function formatNumber(n: number): string {
 }
 
 const CATEGORY_COLORS = ['#2563eb', '#16a34a', '#db2777', '#ea580c', '#7c3aed', '#0891b2'];
+const PAGE_SIZES = [5, 10, 20, 100];
 
 function categoryColor(index: number): string {
   return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
@@ -26,8 +27,11 @@ export function RecordsPage() {
 
   // фильтр по категории
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [localError, setLocalError] = useState<string | null>(null);
   const [form, setForm] = useState({ date: '', category_id: '', balance: '', deposit: '', withdrawal: '' });
+  const dateInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     void fetchCategories();
@@ -37,10 +41,21 @@ export function RecordsPage() {
   const catList = categories.status === 'success' ? categories.data : [];
   const activeCats = catList.filter((c) => !c.is_deleted);
 
-  const visibleRecords =
+  // Фильтр + сортировка «новые → старые» по дате (и по id как вторичный ключ).
+  const filteredRecords =
     records.status === 'success'
-      ? records.data.filter((r) => (categoryFilter === 'all' ? true : String(r.category_id) === categoryFilter))
+      ? records.data
+          .filter((r) => (categoryFilter === 'all' ? true : String(r.category_id) === categoryFilter))
+          .sort((a, b) => (a.date === b.date ? b.id - a.id : b.date.localeCompare(a.date)))
       : [];
+
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageRecords = filteredRecords.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -56,6 +71,7 @@ export function RecordsPage() {
     try {
       await addRecord({ date: form.date, category_id, balance, deposit, withdrawal });
       setForm({ date: '', category_id: '', balance: '', deposit: '', withdrawal: '' });
+      dateInputRef.current?.focus();
       void fetchRecords();
     } catch (err) {
       setLocalError(errorMessage(err));
@@ -79,6 +95,7 @@ export function RecordsPage() {
         {localError ? <div className="mb-3"><ErrorBox message={localError} /></div> : null}
         <form onSubmit={handleCreate} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <input
+            ref={dateInputRef}
             type="date"
             value={form.date}
             onChange={(e) => setForm({ ...form, date: e.target.value })}
@@ -137,7 +154,10 @@ export function RecordsPage() {
           <label className="text-sm text-slate-500">Категория:</label>
           <select
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+            }}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
           >
             <option value="all">Все</option>
@@ -155,8 +175,9 @@ export function RecordsPage() {
               return <p className="py-6 text-center text-slate-400">Записей пока нет. Добавьте первую.</p>;
             }
             return (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
                   <thead className="text-slate-500">
                     <tr>
                       <th className="py-2 pr-4">Дата</th>
@@ -168,7 +189,7 @@ export function RecordsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRecords.map((r, i) => {
+                    {pageRecords.map((r, i) => {
                       const cat = catList.find((c) => c.id === r.category_id);
                       const color = cat?.color ?? categoryColor(i);
                       return (
@@ -194,6 +215,54 @@ export function RecordsPage() {
                   </tbody>
                 </table>
               </div>
+
+              {filteredRecords.length > 0 ? (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm text-slate-500" htmlFor="pageSize">
+                      Записей на странице:
+                    </label>
+                    <select
+                      id="pageSize"
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                    >
+                      {PAGE_SIZES.map((size) => (
+                        <option key={size} value={size}>
+                          {size}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={safePage <= 1}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600 disabled:opacity-40"
+                    >
+                      ← Назад
+                    </button>
+                    <span className="text-sm text-slate-500">
+                      {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={safePage >= totalPages}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600 disabled:opacity-40"
+                    >
+                      Вперёд →
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+              </>
             );
           }}
         </AsyncBoundary>

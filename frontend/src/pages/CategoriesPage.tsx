@@ -19,6 +19,8 @@ export function CategoriesPage() {
   const [color, setColor] = useState(PALETTE[0]);
   const [localError, setLocalError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editColor, setEditColor] = useState(PALETTE[0]);
 
   useEffect(() => {
     void fetch();
@@ -39,10 +41,26 @@ export function CategoriesPage() {
     }
   };
 
+  const startEdit = (c: Category) => {
+    setEditingId(c.id);
+    setEditName(c.name);
+    setEditColor(c.color);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditName('');
+    setEditColor(PALETTE[0]);
+  };
+
   const handleEdit = async (c: Category) => {
+    if (!editName.trim()) {
+      setLocalError('Название категории не может быть пустым');
+      return;
+    }
     try {
-      await edit(c.id, { name: c.name, color: c.color });
-      setEditingId(null);
+      await edit(c.id, { name: editName.trim(), color: editColor });
+      cancelEdit();
     } catch (err) {
       setLocalError(errorMessage(err));
     }
@@ -123,15 +141,24 @@ export function CategoriesPage() {
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <span className="h-4 w-4 rounded-full" style={{ backgroundColor: c.color }} />
+                      <span className="h-4 w-4 rounded-full" style={{ backgroundColor: editingId === c.id ? editColor : c.color }} />
                       {editingId === c.id ? (
-                        <input
-                          type="text"
-                          value={c.name}
-                          onChange={(e) => edit(c.id, { name: e.target.value }).catch((err) => setLocalError(errorMessage(err)))}
-                          onBlur={() => void handleEdit(c)}
-                          className="rounded border border-slate-300 px-2 py-1 text-sm"
-                        />
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            className="rounded border border-slate-300 px-2 py-1 text-sm"
+                            aria-label="Название категории"
+                          />
+                          <input
+                            type="color"
+                            value={editColor}
+                            onChange={(e) => setEditColor(e.target.value)}
+                            className="h-9 w-14 rounded border border-slate-300"
+                            aria-label="Цвет категории"
+                          />
+                        </div>
                       ) : (
                         <span className={`font-medium ${c.is_deleted ? 'text-slate-500 line-through' : 'text-slate-800'}`}>
                           {c.name}
@@ -139,14 +166,31 @@ export function CategoriesPage() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      {!c.is_deleted ? (
+                      {editingId === c.id ? (
                         <>
                           <button
                             type="button"
-                            onClick={() => setEditingId(c.id)}
+                            onClick={() => void handleEdit(c)}
+                            className="rounded bg-blue-600 px-3 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                          >
+                            Сохранить
+                          </button>
+                          <button
+                            type="button"
+                            onClick={cancelEdit}
                             className="rounded bg-slate-100 px-3 py-1 text-xs text-slate-700 hover:bg-slate-200"
                           >
-                            Переименовать
+                            Отмена
+                          </button>
+                        </>
+                      ) : !c.is_deleted ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEdit(c)}
+                            className="rounded bg-slate-100 px-3 py-1 text-xs text-slate-700 hover:bg-slate-200"
+                          >
+                            Редактировать
                           </button>
                           <button
                             type="button"
