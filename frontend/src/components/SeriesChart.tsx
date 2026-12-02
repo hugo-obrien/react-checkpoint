@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { CategorySeries } from '../types/api';
-import { mergeSeries } from './chartsUtils';
+import { formatRuble, mergeSeries } from './chartsUtils';
 
 interface SeriesChartProps {
   title: string;
@@ -19,17 +19,12 @@ interface SeriesChartProps {
   valueFormatter?: (value: number) => string;
 }
 
-/** Форматтер по умолчанию */
-function defaultFormatter(value: number): string {
-  return value.toLocaleString('ru-RU');
-}
-
 /**
  * Линейный график по сериям категорий с переключаемыми линиями.
  * Каждая серия = одна линия (цвет из series.color).
  * Invisible lines можно включать/выключать кликом по легенде-кнопкам.
  */
-export function SeriesChart({ title, description, series, valueFormatter = defaultFormatter }: SeriesChartProps) {
+export function SeriesChart({ title, description, series, valueFormatter = formatRuble }: SeriesChartProps) {
   const allNames = useMemo(() => series.map((s) => s.name), [series]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
 

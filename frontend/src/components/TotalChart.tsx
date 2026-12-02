@@ -9,10 +9,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { ChartPoint } from '../types/api';
-
-export function formatRuble(value: number): string {
-  return value.toLocaleString('ru-RU');
-}
+import { formatRuble } from './chartsUtils';
 
 interface TotalChartProps {
   title: string;

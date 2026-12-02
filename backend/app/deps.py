@@ -1,13 +1,13 @@
 from typing import Optional
 
 import jwt
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .database import get_db
 from .models import Admin, Session as RevokedSession, User
-from .security import decode_access_token
+from .security import decode_access_token, maybe_reissue_session
 
 
 class NotAuthenticatedError(HTTPException):
@@ -45,6 +45,7 @@ def _verify_token(token: str, db: Session, role: str):
 
 def current_user(
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ) -> User:
     token = get_token_from_cookie(request)
@@ -55,11 +56,15 @@ def current_user(
     user = db.get(User, payload["sub"])
     if not user:
         raise NotAuthenticatedError()
+
+    # Sliding expiry: reissue the token when the user is active on a new day.
+    maybe_reissue_session(response, payload, db)
     return user
 
 
 def current_admin(
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ) -> Admin:
     token = get_token_from_cookie(request)
@@ -70,4 +75,7 @@ def current_admin(
     admin = db.get(Admin, payload["sub"])
     if not admin:
         raise NotAuthenticatedError()
+
+    # Sliding expiry: reissue the token when the admin is active on a new day.
+    maybe_reissue_session(response, payload, db)
     return admin

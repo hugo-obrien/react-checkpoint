@@ -1,6 +1,3 @@
-from datetime import datetime, timezone
-from uuid import UUID
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
@@ -8,7 +5,7 @@ from ..config import settings
 from ..csrf import set_csrf_cookie
 from ..database import get_db
 from ..deps import current_user
-from ..models import Session as RevokedSession, User
+from ..models import User
 from ..schemas import (
     ChangePasswordIn,
     LoginIn,
@@ -19,45 +16,16 @@ from ..schemas import (
     UserOut,
 )
 from ..security import (
+    clear_auth_cookie,
     create_access_token,
-    decode_access_token,
     hash_password,
-    jwt_expiry_delta,
+    issue_session,
+    revoke_jti,
+    set_auth_cookie,
     verify_password,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-
-def _set_auth_cookie(response: Response, token: str) -> None:
-    response.set_cookie(
-        key=settings.cookie_name,
-        value=token,
-        max_age=int(jwt_expiry_delta().total_seconds()),
-        httponly=True,
-        samesite=settings.cookie_samesite,
-        secure=settings.cookie_secure,
-        path="/",
-    )
-
-
-def _clear_auth_cookie(response: Response) -> None:
-    response.delete_cookie(key=settings.cookie_name, path="/")
-
-
-def _issue_session(db: Session, subject_id: UUID, role: str, token: str) -> None:
-    payload = decode_access_token(token)
-    expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
-    db.add(
-        RevokedSession(
-            jti=payload["jti"],
-            subject_id=subject_id,
-            role=role,
-            expires_at=expires_at,
-            revoked=False,
-        )
-    )
-    db.commit()
 
 
 def _to_user_out(user: User) -> UserOut:
@@ -80,8 +48,8 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
     db.refresh(user)
 
     token, _ = create_access_token(user.id, "user")
-    _issue_session(db, user.id, "user", token)
-    _set_auth_cookie(response, token)
+    issue_session(db, user.id, "user", token)
+    set_auth_cookie(response, token)
     set_csrf_cookie(response)
     return RegisterResponse(user=_to_user_out(user))
 
@@ -93,8 +61,8 @@ def login(body: LoginIn, response: Response, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     token, _ = create_access_token(user.id, "user")
-    _issue_session(db, user.id, "user", token)
-    _set_auth_cookie(response, token)
+    issue_session(db, user.id, "user", token)
+    set_auth_cookie(response, token)
     set_csrf_cookie(response)
     return LoginResponse(user=_to_user_out(user))
 
@@ -105,15 +73,10 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     if token:
         try:
             payload = decode_access_token(token)
-            jti = payload.get("jti")
-            if jti:
-                revoked = db.query(RevokedSession).filter(RevokedSession.jti == jti).first()
-                if revoked is not None:
-                    revoked.revoked = True
-                    db.commit()
+            revoke_jti(db, payload.get("jti"))
         except Exception:
             pass
-    _clear_auth_cookie(response)
+    clear_auth_cookie(response)
     response.delete_cookie(key=settings.csrf_cookie_name, path="/")
     return OkResponse(ok=True)
 

@@ -1,14 +1,12 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
-from ..config import settings
 from ..csrf import set_csrf_cookie
 from ..database import get_db
 from ..deps import current_admin
-from ..models import Admin, Session as RevokedSession, User
+from ..models import Admin
 from ..schemas import (
     AdminLoginResponse,
     AdminOut,
@@ -17,10 +15,13 @@ from ..schemas import (
     UserOut,
 )
 from ..security import (
+    clear_auth_cookie,
     create_access_token,
     decode_access_token,
     hash_password,
-    jwt_expiry_delta,
+    issue_session,
+    revoke_jti,
+    set_auth_cookie,
     verify_password,
 )
 from pydantic import BaseModel, Field
@@ -30,37 +31,6 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 class SetPasswordIn(BaseModel):
     new_password: str = Field(min_length=4, max_length=128)
-
-
-def _set_auth_cookie(response: Response, token: str) -> None:
-    response.set_cookie(
-        key=settings.cookie_name,
-        value=token,
-        max_age=int(jwt_expiry_delta().total_seconds()),
-        httponly=True,
-        samesite=settings.cookie_samesite,
-        secure=settings.cookie_secure,
-        path="/",
-    )
-
-
-def _clear_auth_cookie(response: Response) -> None:
-    response.delete_cookie(key=settings.cookie_name, path="/")
-
-
-def _issue_session(db: Session, subject_id: UUID, role: str, token: str) -> None:
-    payload = decode_access_token(token)
-    expires_at = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
-    db.add(
-        RevokedSession(
-            jti=payload["jti"],
-            subject_id=subject_id,
-            role=role,
-            expires_at=expires_at,
-            revoked=False,
-        )
-    )
-    db.commit()
 
 
 def _to_admin_out(admin: Admin) -> AdminOut:
@@ -78,8 +48,8 @@ def admin_login(body: LoginIn, response: Response, db: Session = Depends(get_db)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     token, _ = create_access_token(admin.id, "admin")
-    _issue_session(db, admin.id, "admin", token)
-    _set_auth_cookie(response, token)
+    issue_session(db, admin.id, "admin", token)
+    set_auth_cookie(response, token)
     set_csrf_cookie(response)
     return AdminLoginResponse(admin=_to_admin_out(admin))
 
@@ -90,15 +60,10 @@ def admin_logout(request: Request, response: Response, db: Session = Depends(get
     if token:
         try:
             payload = decode_access_token(token)
-            jti = payload.get("jti")
-            if jti:
-                revoked = db.query(RevokedSession).filter(RevokedSession.jti == jti).first()
-                if revoked is not None:
-                    revoked.revoked = True
-                    db.commit()
+            revoke_jti(db, payload.get("jti"))
         except Exception:
             pass
-    _clear_auth_cookie(response)
+    clear_auth_cookie(response)
     response.delete_cookie(key=settings.csrf_cookie_name, path="/")
     return OkResponse(ok=True)
 

@@ -1,4 +1,4 @@
-import type { CategorySeries, ChartPoint } from '../types/api';
+import type { CategorySeries } from '../types/api';
 
 /** Тип строки данных для recharts: дата + значения по имени серии */
 export interface MergedDatum {
@@ -26,7 +26,8 @@ export function mergeSeries(series: CategorySeries[]): MergedDatum[] {
   return Array.from(map.values()).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Обёртка точного баланса (ChartPoint[]) в формат серии для единообразия */
-export function totalAsSeries(points: ChartPoint[], color: string): CategorySeries[] {
-  return [{ category_id: 0, name: 'Все категории', color, points }];
+/** Форматирование числа в денежном виде (ru-RU). */
+export function formatRuble(value: number): string {
+  return value.toLocaleString('ru-RU');
 }
+
