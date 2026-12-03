@@ -16,7 +16,6 @@
 
 - `backend/`: FastAPI-приложение, модели, роутеры, схема и миграции Alembic.
 - `frontend/`: React-приложение на Vite.
-- `docs/api-contract.md`: контракт API и типы, единый для бэкенда и фронтенда.
 - `docker-compose.yml`, `Dockerfile`: сборка и запуск всего сервиса.
 
 ## Быстрый старт в разработке
