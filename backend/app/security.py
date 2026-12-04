@@ -52,8 +52,15 @@ def jwt_expiry_delta() -> timedelta:
 
 
 def token_issued_on(payload: dict[str, Any]) -> datetime:
-    """Timestamp of when the token was issued (already UTC)."""
-    return payload["iat"]
+    """Timestamp of when the token was issued, as aware UTC datetime.
+
+    PyJWT decodes the `iat`/`exp` claims into epoch-seconds ints, so convert
+    when needed instead of assuming a datetime.
+    """
+    iat = payload["iat"]
+    if isinstance(iat, datetime):
+        return iat.replace(tzinfo=timezone.utc).astimezone(timezone.utc)
+    return datetime.fromtimestamp(int(iat), tz=timezone.utc)
 
 
 def needs_reissue(payload: dict[str, Any], now: datetime) -> bool:

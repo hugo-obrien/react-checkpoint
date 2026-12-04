@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..csrf import set_csrf_cookie
 from ..database import get_db
 from ..deps import current_admin
-from ..models import Admin
+from ..models import Admin, User
 from ..schemas import (
     AdminLoginResponse,
     AdminOut,
