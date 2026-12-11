@@ -156,6 +156,7 @@ def analytics(
     # Aggregate maps for the "Все категории" (id=0) line.
     total_by_date: dict[date, Decimal] = {}
     profit_by_date: dict[date, Decimal] = {}
+    cum_by_date: dict[date, Decimal] = {}
 
     for cat in categories:
         cat_records = per_category.get(cat.id)
@@ -219,6 +220,12 @@ def analytics(
             total_by_date[d] = total_by_date.get(d, Decimal("0")) + bal
         for d, prof in abs_points:
             profit_by_date[d] = profit_by_date.get(d, Decimal("0")) + prof
+        # Общая накопительная линия строится как сумма накопительных значений
+        # по категориям, а не как бегущая сумма интерполированной прибыли.
+        # Сумма интерполированной прибыли не совпадает с суммой накопительных
+        # линий категорий (интерполяция потока прибыли не телескопируется).
+        for d, cum in cum_points:
+            cum_by_date[d] = cum_by_date.get(d, Decimal("0")) + cum
 
         abs_series.append(
             CategorySeries(
@@ -257,7 +264,9 @@ def analytics(
             balance = total_by_date.get(d, Decimal("0"))
             all_abs[d] = profit
             all_rel[d] = profit / balance if balance != 0 else Decimal("0")
-            cumulative += profit
+            # Общая накопительная прибыль = сумма накопительных значений категорий
+            # на эту дату (чтобы overall линия сходилась с суммой линий категорий).
+            cumulative = cum_by_date.get(d, Decimal("0"))
             all_cum[d] = cumulative
 
         # Интерполяция пропущенных дней для линий «Все категории»
