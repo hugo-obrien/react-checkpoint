@@ -18,6 +18,7 @@ from ..schemas import (
 from ..security import (
     clear_auth_cookie,
     create_access_token,
+    decode_access_token,
     hash_password,
     issue_session,
     revoke_jti,
