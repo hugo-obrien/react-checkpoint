@@ -98,9 +98,38 @@ docker compose up --build
 
 ## Проверка
 
-- Frontend: `npm run typecheck`, `npm run build`.
-- Backend: запуск `uvicorn` после `alembic upgrade head`.
-- Тесты в репозитории не добавлены.
+### Тесты бэкенда
+
+Тесты бэкенда запускаются через pytest и работают на PostgreSQL. Нужна отдельная база с `test` в имени. `conftest.py` создаёт её при отсутствии, накатывает миграции Alembic и очищает таблицы между тестами. Для локального запуска используйте PostgreSQL из `docker-compose.yml` на порту `5433`.
+
+```powershell
+cd backend
+.venv\Scripts\activate
+pip install -r requirements.txt -r requirements-dev.txt
+$env:DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5433/savings_test"
+pytest -q
+```
+
+```bash
+# Linux/macOS
+cd backend
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+export DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5433/savings_test"
+pytest -q
+```
+
+### Фронтенд
+
+```bash
+cd frontend
+npm run typecheck
+npm run build
+```
+
+### CI
+
+Workflow `.github/workflows/ci.yml` запускает тесты бэкенда на PostgreSQL и проверяет фронтенд командами `npm run typecheck` и `npm run build`. Запуск идёт при каждом push и pull request, по расписанию раз в сутки в 03:00 UTC и вручную через `workflow_dispatch`.
 
 ## Примечания
 
