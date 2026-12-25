@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     String,
+    UniqueConstraint,
     func,
     text,
 )
@@ -55,6 +56,12 @@ class User(Base):
         back_populates="owner", cascade="all, delete-orphan"
     )
     records: Mapped[list["Record"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
+    securities: Mapped[list["Security"]] = relationship(
+        back_populates="owner", cascade="all, delete-orphan"
+    )
+    security_records: Mapped[list["SecurityRecord"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
 
@@ -123,3 +130,49 @@ class Record(Base):
 
     owner: Mapped["User"] = relationship(back_populates="records")
     category: Mapped["Category"] = relationship(back_populates="records")
+
+
+class Security(Base):
+    __tablename__ = "securities"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "name", name="uq_securities_owner_name"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    color: Mapped[str] = mapped_column(String(7), nullable=False)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        _uuid_column(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    owner: Mapped["User"] = relationship(back_populates="securities")
+    records: Mapped[list["SecurityRecord"]] = relationship(
+        back_populates="security", cascade="all, delete-orphan"
+    )
+
+
+class SecurityRecord(Base):
+    __tablename__ = "security_records"
+    __table_args__ = (
+        UniqueConstraint("date", "security_id", name="uq_security_records_date_security"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    security_id: Mapped[int] = mapped_column(
+        ForeignKey("securities.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quantity: Mapped[Decimal] = mapped_column(Numeric(16, 4), nullable=False)
+    price: Mapped[Decimal] = mapped_column(Numeric(16, 4), nullable=False)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        _uuid_column(), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    owner: Mapped["User"] = relationship(back_populates="security_records")
+    security: Mapped["Security"] = relationship(back_populates="records")

@@ -66,8 +66,8 @@ def _clean_tables():
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE TABLE records, categories, sessions, admins, users "
-                "RESTART IDENTITY CASCADE"
+                "TRUNCATE TABLE records, categories, security_records, securities, "
+                "sessions, admins, users RESTART IDENTITY CASCADE"
             )
         )
 

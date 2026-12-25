@@ -16,6 +16,12 @@ import type {
   RecordCreate,
   RecordQuery,
   RecordUpdate,
+  SecuritiesAnalyticsResponse,
+  SecuritiesImportResult,
+  SecurityRecord,
+  SecurityRecordCreate,
+  SecurityRecordUpdate,
+  SecurityType,
   User,
 } from '../types/api';
 
@@ -106,6 +112,49 @@ export async function deleteRecord(id: number): Promise<OkResponse> {
 // ===== Аналитика =====
 export async function getAnalytics(query: AnalyticsQuery): Promise<AnalyticsResponse> {
   const { data } = await api.get<AnalyticsResponse>(`/analytics${toQuery(query)}`);
+  return data;
+}
+
+// ===== Ценные бумаги =====
+export async function listSecurityTypes(): Promise<SecurityType[]> {
+  const { data } = await api.get<SecurityType[]>('/securities/types');
+  return data;
+}
+
+export async function listSecurityRecords(): Promise<SecurityRecord[]> {
+  const { data } = await api.get<SecurityRecord[]>('/securities/records');
+  return data;
+}
+
+export async function createSecurityRecord(payload: SecurityRecordCreate): Promise<SecurityRecord> {
+  const { data } = await api.post<SecurityRecord>('/securities/records', payload);
+  return data;
+}
+
+export async function updateSecurityRecord(
+  id: number,
+  payload: SecurityRecordUpdate,
+): Promise<SecurityRecord> {
+  const { data } = await api.patch<SecurityRecord>(`/securities/records/${id}`, payload);
+  return data;
+}
+
+export async function getSecuritiesAnalytics(
+  query: AnalyticsQuery,
+): Promise<SecuritiesAnalyticsResponse> {
+  const { data } = await api.get<SecuritiesAnalyticsResponse>(`/securities/analytics${toQuery(query)}`);
+  return data;
+}
+
+export async function exportSecurityRecordsCsv(): Promise<Blob> {
+  const { data } = await api.get<Blob>('/securities/export', { responseType: 'blob' });
+  return data;
+}
+
+export async function importSecurityRecordsCsv(file: File): Promise<SecuritiesImportResult> {
+  const form = new FormData();
+  form.append('file', file);
+  const { data } = await api.post<SecuritiesImportResult>('/securities/import', form);
   return data;
 }
 

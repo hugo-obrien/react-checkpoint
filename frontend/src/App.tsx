@@ -10,6 +10,7 @@ import { RecordsPage } from './pages/RecordsPage';
 import { RecordNewPage } from './pages/RecordNewPage';
 import { RecordEditPage } from './pages/RecordEditPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
+import { SecuritiesPage } from './pages/SecuritiesPage';
 import { CategoriesPage } from './pages/CategoriesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
@@ -53,6 +54,7 @@ export function App() {
             <Route path="/records/new" element={<RecordNewPage />} />
             <Route path="/records/:id" element={<RecordEditPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/securities" element={<SecuritiesPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>

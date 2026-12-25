@@ -76,6 +76,65 @@ export interface AnalyticsResponse {
   cumulative: CategorySeries[]; // 4. Накопительный (кумулятивный)
 }
 
+/** Вид ценной бумаги (акция, облигация и т.п.) */
+export interface SecurityType {
+  id: number;
+  name: string;
+  color: string;
+  owner_id: string;
+  created_at: string;
+}
+
+/** Запись учёта ценной бумаги: количество и стоимость за единицу на дату */
+export interface SecurityRecord {
+  id: number;
+  date: string; // YYYY-MM-DD
+  security_id: number;
+  security_name: string;
+  quantity: number;
+  price: number;
+  owner_id: string;
+}
+
+/** Тело для создания записи ценной бумаги */
+export interface SecurityRecordCreate {
+  date: string;
+  security_name: string;
+  quantity: number;
+  price: number;
+}
+
+/** Тело для обновления записи ценной бумаги */
+export interface SecurityRecordUpdate {
+  date?: string;
+  security_name?: string;
+  quantity?: number;
+  price?: number;
+}
+
+/** Серия стоимости одной ценной бумаги */
+export interface SecuritySeries {
+  security_id: number;
+  name: string;
+  color: string;
+  points: ChartPoint[];
+}
+
+/** Ответ аналитики по ценным бумагам */
+export interface SecuritiesAnalyticsResponse {
+  period: Period;
+  by_security: SecuritySeries[];
+  total: ChartPoint[];
+  flows: ChartPoint[];
+  profit: ChartPoint[];
+}
+
+/** Результат импорта записей ценных бумаг из CSV */
+export interface SecuritiesImportResult {
+  created: number;
+  updated: number;
+}
+
 /** Тело для создания записи */
 export interface RecordCreate {
   date: string;

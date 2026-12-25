@@ -36,6 +36,9 @@ export function Layout() {
                 <NavLink to="/analytics" className={navLinkClass}>
                   Аналитика
                 </NavLink>
+                <NavLink to="/securities" className={navLinkClass}>
+                  Ценные бумаги
+                </NavLink>
                 <NavLink to="/profile" className={navLinkClass}>
                   Профиль
                 </NavLink>

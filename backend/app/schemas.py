@@ -179,3 +179,92 @@ class AnalyticsResponse(BaseModel):
     profit_absolute: list[CategorySeries]
     profit_relative: list[CategorySeries]
     cumulative: list[CategorySeries]
+
+
+# --- Securities ---
+
+
+class SecurityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    color: str
+    owner_id: str
+    created_at: datetime
+
+    @field_validator("owner_id", mode="before")
+    @classmethod
+    def _coerce_owner_id(cls, v):
+        if isinstance(v, uuid.UUID):
+            return str(v)
+        return v
+
+
+class SecurityRecordOut(BaseModel):
+    id: int
+    date: dt_date
+    security_id: int
+    security_name: str
+    quantity: Decimal
+    price: Decimal
+    owner_id: str
+
+    @field_serializer("quantity", "price")
+    @classmethod
+    def _serialize_decimal(cls, v):
+        if isinstance(v, Decimal):
+            return float(v)
+        return v
+
+
+class SecurityRecordCreate(BaseModel):
+    date: dt_date
+    security_name: str = Field(min_length=1, max_length=255)
+    quantity: Decimal = Field(ge=0)
+    price: Decimal = Field(ge=0)
+
+    @field_validator("security_name")
+    @classmethod
+    def _strip_name(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("security_name must not be empty")
+        return v
+
+
+class SecurityRecordUpdate(BaseModel):
+    date: Optional[dt_date] = None
+    security_name: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    quantity: Optional[Decimal] = Field(default=None, ge=0)
+    price: Optional[Decimal] = Field(default=None, ge=0)
+
+    @field_validator("security_name")
+    @classmethod
+    def _strip_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("security_name must not be empty")
+        return v
+
+
+class SecuritySeries(BaseModel):
+    security_id: int
+    name: str
+    color: str
+    points: list[ChartPoint]
+
+
+class SecuritiesAnalyticsResponse(BaseModel):
+    period: Period
+    by_security: list[SecuritySeries]
+    total: list[ChartPoint]
+    flows: list[ChartPoint]
+    profit: list[ChartPoint]
+
+
+class SecuritiesImportResult(BaseModel):
+    created: int
+    updated: int

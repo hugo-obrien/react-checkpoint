@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .csrf import csrf_ok, set_csrf_cookie
-from .routers import admin, analytics, auth, categories, me, records
+from .routers import admin, analytics, auth, categories, me, records, securities
 
 app = FastAPI(title=settings.app_name)
 
@@ -26,6 +26,7 @@ api_router.include_router(me.router)
 api_router.include_router(categories.router)
 api_router.include_router(records.router)
 api_router.include_router(analytics.router)
+api_router.include_router(securities.router)
 api_router.include_router(admin.router)
 app.include_router(api_router)
 

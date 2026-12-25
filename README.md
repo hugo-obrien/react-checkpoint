@@ -87,6 +87,7 @@ docker compose up --build
 - `/login`, `/register`, `/admin/login`: вход и регистрация.
 - `/records`, `/records/new`, `/records/:id`: записи (динамический маршрут с `useParams`).
 - `/analytics`: графики.
+- `/securities`: учёт акций и ценных бумаг.
 - `/categories`: категории.
 - `/profile`: смена пароля.
 - `/admin`: админ-панель (защищена).
